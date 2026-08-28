@@ -1,0 +1,12 @@
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix reg:  <https://mfg.example/reg#> .
+@prefix sub:  <https://mfg.example/substance/> .
+
+# RoHS is the trivial baseline: a FIXED, NAMED LIST plus a ppm threshold.
+# Membership is asserted directly — no reasoning required (plain Cypher could do this).
+# The narrative point is exactly that: RoHS is where an ontology is overkill.
+reg:RoHSRestricted rdfs:label "RoHS Annex II restricted substance (fixed named list)" .
+
+sub:S_LEAD a reg:RoHSRestricted .
+# The full Annex II list (Cd, Hg, Cr(VI), PBB, PBDE, DEHP/BBP/DBP/DIBP) would be
+# enumerated here the same way — a static list maintained by hand.

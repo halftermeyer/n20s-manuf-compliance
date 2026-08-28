@@ -1,0 +1,16 @@
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix reg:  <https://mfg.example/reg#> .
+@prefix mfg:  <https://mfg.example/vocab#> .
+
+# One shape, unchanged across both PFAS definitions. It targets whatever the ontology
+# infers to be reg:PFAS — the shape never mentions a substance by name.
+reg:PFASShape a sh:NodeShape ;
+  sh:targetClass reg:PFAS ;
+  sh:property [
+    sh:path mfg:concentrationPpm ;
+    sh:datatype xsd:double ;
+    sh:maxInclusive 0 ;
+    sh:severity sh:Violation ;
+    sh:message "Intentionally-added PFAS present (any amount restricted)."
+  ] .

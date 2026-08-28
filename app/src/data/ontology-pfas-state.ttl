@@ -1,0 +1,17 @@
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix reg:  <https://mfg.example/reg#> .
+@prefix mfg:  <https://mfg.example/vocab#> .
+
+# PFAS DEFINITION B — state-law style (narrower, polymer-exclusion).
+# "Non-polymeric substances carrying a perfluorinated moiety." Fluoropolymers of low
+# concern (PTFE, FKM) are excluded; only non-polymeric PFAS (e.g. surfactants) count.
+# SAME substances, SAME check — swapping this in for the OECD file changes the verdict.
+reg:PFAS rdfs:label "PFAS — state-law definition, polymer exclusion (narrow)" .
+
+reg:PFAS owl:equivalentClass [
+  owl:intersectionOf (
+    [ a owl:Restriction ; owl:onProperty mfg:hasPerfluorinatedMoiety ; owl:hasValue true ]
+    [ a owl:Restriction ; owl:onProperty mfg:isPolymer ; owl:hasValue false ]
+  )
+] .

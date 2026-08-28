@@ -1,0 +1,12 @@
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix reg:  <https://mfg.example/reg#> .
+@prefix sub:  <https://mfg.example/substance/> .
+
+# REACH SVHC is a LIST THAT UPDATES twice a year. Each candidate-list entry is a
+# single asserted axiom. This file is the snapshot the plant is currently running.
+reg:SVHC rdfs:label "REACH SVHC Candidate List entry" .
+
+sub:S_62FTS a reg:SVHC .   # 6:2 fluorotelomer sulfonate — already on the list
+
+# Note: S_PFBS (perfluorobutane sulfonic acid) is NOT in this snapshot yet.
+# When ECHA adds it, that is one new axiom — see reach-svhc-newaxiom.ttl (killer #1).

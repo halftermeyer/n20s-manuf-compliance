@@ -1,0 +1,30 @@
+{
+  "_comment": "Projection template (:Template cargo). Maps each in-scope :Substance row to RDF triples. mfg:concentrationPpm is a typed double and the structural features are typed booleans so SHACL / OWL rules can compare them. Regime ontologies + SHACL + owl:sameAs are added on top of this projection.",
+  "subject": "https://mfg.example/substance/{sub_id}",
+  "triples": [
+    {
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "object": { "from": "cls", "map": { "Substance": "https://mfg.example/vocab#Substance" } },
+      "kind": "iri"
+    },
+    {
+      "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+      "object": "{sub_name}"
+    },
+    {
+      "predicate": "https://mfg.example/vocab#hasPerfluorinatedMoiety",
+      "object": "{has_perf}",
+      "datatype": "http://www.w3.org/2001/XMLSchema#boolean"
+    },
+    {
+      "predicate": "https://mfg.example/vocab#isPolymer",
+      "object": "{is_polymer}",
+      "datatype": "http://www.w3.org/2001/XMLSchema#boolean"
+    },
+    {
+      "predicate": "https://mfg.example/vocab#concentrationPpm",
+      "object": "{ppm}",
+      "datatype": "http://www.w3.org/2001/XMLSchema#double"
+    }
+  ]
+}

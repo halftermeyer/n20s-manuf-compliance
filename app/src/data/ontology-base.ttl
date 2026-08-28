@@ -1,0 +1,11 @@
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix mfg:  <https://mfg.example/vocab#> .
+
+# Base vocabulary shared by every regime. Structural-feature annotations live on
+# the (:Substance) nodes in the graph and are projected in via the template; this
+# file only names the vocabulary so reasoners and humans agree on terms.
+mfg:Substance                rdfs:label "Chemical substance present in the BOM" .
+mfg:hasPerfluorinatedMoiety  rdfs:label "Carries a perfluorinated moiety (a fully fluorinated -CF2-/-CF3 carbon)" .
+mfg:isPolymer                rdfs:label "Is a polymer" .
+mfg:concentrationPpm         rdfs:label "Concentration in the finished article (ppm w/w)" .
+mfg:cas                      rdfs:label "CAS registry number" .

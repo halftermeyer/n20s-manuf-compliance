@@ -1,0 +1,16 @@
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix reg:  <https://mfg.example/reg#> .
+@prefix mfg:  <https://mfg.example/vocab#> .
+
+# PFAS DEFINITION A — OECD 2021 (broad, structural).
+# "Any substance containing at least one fully fluorinated methyl/methylene carbon."
+# Expressed as a class over a structural feature — not a list. Catches fluoropolymers
+# (PTFE, FKM) as well as non-polymeric surfactants.
+reg:PFAS rdfs:label "PFAS — OECD 2021 structural definition (broad)" .
+
+reg:PFAS owl:equivalentClass [
+  a owl:Restriction ;
+  owl:onProperty mfg:hasPerfluorinatedMoiety ;
+  owl:hasValue true
+] .

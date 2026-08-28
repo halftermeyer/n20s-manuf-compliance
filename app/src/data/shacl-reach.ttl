@@ -1,0 +1,14 @@
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix reg:  <https://mfg.example/reg#> .
+@prefix mfg:  <https://mfg.example/vocab#> .
+
+reg:SVHCShape a sh:NodeShape ;
+  sh:targetClass reg:SVHC ;
+  sh:property [
+    sh:path mfg:concentrationPpm ;
+    sh:datatype xsd:double ;
+    sh:maxInclusive 1000 ;
+    sh:severity sh:Violation ;
+    sh:message "SVHC present at or above the 0.1% w/w (1000 ppm) notification threshold."
+  ] .

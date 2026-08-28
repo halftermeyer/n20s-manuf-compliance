@@ -1,0 +1,9 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix sub: <https://mfg.example/substance/> .
+
+# IDENTITY ALIGNMENT — CAS / EC number / supplier trade name collapsed via owl:sameAs.
+# The BOM lists the door seal by the supplier's trade name ("Viton A-200"), which
+# carries no structural data. This axiom resolves it to the canonical CAS substance
+# (fluoroelastomer FKM, CAS 9011-17-0), so the reasoner applies the FKM structural
+# features to the trade-name material during the check.
+sub:S_VITON_A owl:sameAs sub:S_FKM .

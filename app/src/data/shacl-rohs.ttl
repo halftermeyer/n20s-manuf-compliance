@@ -1,0 +1,14 @@
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix reg:  <https://mfg.example/reg#> .
+@prefix mfg:  <https://mfg.example/vocab#> .
+
+reg:RoHSShape a sh:NodeShape ;
+  sh:targetClass reg:RoHSRestricted ;
+  sh:property [
+    sh:path mfg:concentrationPpm ;
+    sh:datatype xsd:double ;
+    sh:maxInclusive 1000 ;
+    sh:severity sh:Violation ;
+    sh:message "RoHS-restricted substance exceeds the 1000 ppm homogeneous-material limit."
+  ] .

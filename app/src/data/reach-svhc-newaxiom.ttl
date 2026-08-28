@@ -1,0 +1,8 @@
+@prefix reg: <https://mfg.example/reg#> .
+@prefix sub: <https://mfg.example/substance/> .
+
+# KILLER MOMENT #1 — THE FLIP BEAT.
+# A single new SVHC Candidate List entry, applied as data. No code change, no new
+# query: the identical REACH check is re-run and the verdict flips to FAIL, because
+# S_PFBS is present in the e-coat above the 0.1% threshold.
+sub:S_PFBS a reg:SVHC .
