@@ -29,7 +29,8 @@ export default function PanopticonTab() {
           <div className="kpi"><div className="k-val">{kpis.parts}</div><div className="k-label">Parts</div></div>
           <div className="kpi"><div className="k-val">{kpis.assemblies}</div><div className="k-label">Assemblies</div></div>
           <div className="kpi"><div className="k-val">{kpis.materials}</div><div className="k-label">Materials</div></div>
-          <div className="kpi"><div className="k-val">{kpis.substances}</div><div className="k-label">Substances</div></div>
+          <div className="kpi"><div className="k-val">{kpis.substances}</div><div className="k-label">BOM substances</div></div>
+          <div className="kpi"><div className="k-val">{kpis.catalog}</div><div className="k-label">Reference catalog</div></div>
           <div className="kpi"><div className="k-val">{kpis.customerRequests}</div><div className="k-label">Customer requests</div></div>
           <div className="kpi alert"><div className="k-val">{kpis.failedTests}</div><div className="k-label">Failed tests</div></div>
         </div>

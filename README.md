@@ -36,6 +36,26 @@ The BOM lists the door seal by its **supplier trade name** ("Viton A-200"), whic
 
 ---
 
+## Scope with Cypher, reason with RDF
+
+n20s is meant to be used the GDS way — *scope a perimeter, reason over it, drop it* — not to reason over the whole database. The demo makes that literal. The graph carries a **250-entry reference substance catalog** (a stand-in for a supplier/EPA reference DB) alongside the ~12 substances actually used in the BOM. Every compliance check first **scopes with Cypher** — a BOM traversal from the selected program down to its substances (pulling in `owl:sameAs` canonicals) — and projects only that perimeter into RDF. The verdict line reads *"scoped 10 substances of 262 in the graph"*; the Query Audit drawer shows the Cypher scoping step, then the RDF reasoning.
+
+Two vehicle programs share the platform, so scope changes the verdict:
+- **X1-EU** (FKM seal, PTFE fastener, Sn-Pb connector, PFAS e-coat) → non-compliant.
+- **X1-NA** (silicone seal, zinc fastener, lead-free, PFAS-free e-coat) → clean.
+
+Same regulation, same graph, a different Cypher perimeter — a different verdict.
+
+![Scoped to the compliant North America program](docs/screenshots/08-scope-na-clean.png)
+
+## Regulatory what-if
+
+The **Regulatory What-If** tab computes a live matrix of *proposed regulatory states × programs*. Each row is a regulation change expressed only as which cargo gets projected — a new SVHC entry, a stricter PFAS definition — and each cell is a scoped check run in front of you. It answers the exec question directly: *if this rule changes, which programs break, and which customer commitments go with them?*
+
+![Regulatory what-if matrix](docs/screenshots/09-regulatory-what-if.png)
+
+---
+
 ## Reasoning vs. traversal — the deliberate contrast
 
 Tab order tells the story. **Compliance** and **Regulatory Blast Radius** are the reasoning tabs. **Panopticon** and **Root Cause** are pure-Cypher — “the Neo4j you already know.” RoHS lives inside Compliance as the *trivial baseline*: a named list and a 1000 ppm threshold that plain Cypher could answer. The contrast — where a list stops being enough and a class definition earns its keep — is carried by the narrative, not a feature toggle.
@@ -73,9 +93,10 @@ Mirrors the [`neo4j-rdf-fin-lineage`](https://github.com/halftermeyer/neo4j-rdf-
 ```
 (Product)-[:CONTAINS]->(Assembly)-[:CONTAINS]->(Part)-[:MADE_OF]->(Material)-[:CONTAINS_SUBSTANCE {ppm}]->(Substance)
 (CustomerRequest)-[:SATISFIES]->(Requirement)-[:IMPLEMENTED_BY]->(Design)-[:REALIZED_BY]->(Part)
+(Substance)-[:ALIAS_OF]->(Substance)   -- supplier trade name -> canonical CAS
 ```
 
-`(:Substance)` carries CAS/EC identifiers and structural-feature annotations (`has_perfluorinated_moiety`, `is_polymer`). Chemistry is BIW-realistic — FKM/FFKM seals, PTFE coatings, e-coat fluorosurfactants — with no leaded solder in sheet metal (the one RoHS lead sits in a small electrical connector, where it belongs).
+Two `:Product` nodes are two vehicle programs (EU / North America) sharing platform assemblies. `(:Substance)` carries CAS/EC identifiers and structural-feature annotations (`has_perfluorinated_moiety`, `is_polymer`); a 250-node reference catalog of out-of-BOM substances makes the Cypher scoping meaningful. Chemistry is BIW-realistic — FKM/FFKM seals, PTFE coatings, e-coat fluorosurfactants — with no leaded solder in sheet metal (the one RoHS lead sits in a small electrical connector, where it belongs).
 
 ### “One workflow, two packagings” (stretch)
 

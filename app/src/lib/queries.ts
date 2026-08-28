@@ -45,7 +45,9 @@ export interface ComplianceResult {
   threshold: string
   verdict: 'PASS' | 'FAIL'
   graphName: string
+  scope: string
   substancesProjected: number
+  catalogTotal: number
   cargoLoaded: string[]
   violations: ComplianceViolation[]
   explain: ExplainStep[]
@@ -61,21 +63,24 @@ interface BackMapRow {
   customerRequests: ImpactCR[]
 }
 
+// Scope-aware: only parts within the scoped perimeter, and only customer requests
+// whose fulfilling program actually contains the offending part.
 const BACKMAP = `
 UNWIND $ids AS sid
 MATCH (s:Substance {id: sid})
-OPTIONAL MATCH (m:Material)-[c:CONTAINS_SUBSTANCE]->(s)
-OPTIONAL MATCH (p:Part)-[:MADE_OF]->(m)
-OPTIONAL MATCH (cr:CustomerRequest)-[:SATISFIES]->(:Requirement)-[:IMPLEMENTED_BY]->(:Design)-[:REALIZED_BY]->(p)
+MATCH (scopeRoot) WHERE ($scope = 'all' AND scopeRoot:Product) OR scopeRoot.id = $scope
+MATCH (scopeRoot)-[:CONTAINS*1..6]->(p:Part)-[:MADE_OF]->(m:Material)-[c:CONTAINS_SUBSTANCE]->(s)
+OPTIONAL MATCH (prod:Product)-[:CONTAINS*1..6]->(p)
+OPTIONAL MATCH (prod)-[:FULFILLS]->(cr:CustomerRequest)-[:SATISFIES]->(:Requirement)-[:IMPLEMENTED_BY]->(:Design)-[:REALIZED_BY]->(p)
 WITH s,
      max(c.concentration_ppm) AS ppm,
-     collect(DISTINCT CASE WHEN m IS NULL THEN NULL ELSE {id: m.id, name: m.name} END) AS mats,
-     collect(DISTINCT CASE WHEN p IS NULL THEN NULL ELSE {id: p.id, name: p.name} END) AS parts,
+     collect(DISTINCT {id: m.id, name: m.name}) AS mats,
+     collect(DISTINCT {id: p.id, name: p.name}) AS parts,
      collect(DISTINCT CASE WHEN cr IS NULL THEN NULL ELSE {id: cr.id, description: cr.description} END) AS crs
 RETURN s.id AS substanceId, s.name AS substanceName, coalesce(s.cas, '') AS cas,
        s.has_perfluorinated_moiety AS hasPerf, ppm AS ppm,
-       [x IN mats WHERE x IS NOT NULL] AS materials,
-       [x IN parts WHERE x IS NOT NULL] AS parts,
+       [x IN mats WHERE x.id IS NOT NULL] AS materials,
+       [x IN parts WHERE x.id IS NOT NULL] AS parts,
        [x IN crs WHERE x IS NOT NULL] AS customerRequests`
 
 /**
@@ -85,8 +90,8 @@ RETURN s.id AS substanceId, s.name AS substanceName, coalesce(s.cas, '') AS cas,
  *   - #2 definition swap: pfasDef switches which PFAS ontology projects.
  *   - #3 traceability: every violation carries its customer requests.
  */
-export async function runComplianceCheck(opts: { regime: Regime; pfasDef?: PfasDef; includeSvhcAxiom?: boolean }): Promise<ComplianceResult> {
-  const { regime, pfasDef = 'oecd', includeSvhcAxiom = false } = opts
+export async function runComplianceCheck(opts: { regime: Regime; pfasDef?: PfasDef; includeSvhcAxiom?: boolean; scope?: string }): Promise<ComplianceResult> {
+  const { regime, pfasDef = 'oecd', includeSvhcAxiom = false, scope = 'all' } = opts
   const cfg = REGIME_CFG[regime]
   const ontologies = [...cfg.ontologies]
   if (regime === 'PFAS') ontologies.push(pfasDef === 'state' ? 'pfas_state' : 'pfas_oecd')
@@ -94,12 +99,29 @@ export async function runComplianceCheck(opts: { regime: Regime; pfasDef?: PfasD
   const g = `chk_${regime.toLowerCase()}_${++_seq}`
 
   return withGroup(`compliance:${regime}`, async () => {
-    // 1) Project every :Substance into RDF via the :Template cargo (max in-BOM concentration).
+    // 0) SCOPE WITH CYPHER — traverse the BOM to the relevant perimeter, out of the whole
+    //    substance table (which includes a large out-of-BOM reference catalog).
+    const scopeRow = await runQuery<{ perimeter: number; catalogTotal: number }>(
+      `MATCH (root) WHERE ($scope = 'all' AND root:Product) OR root.id = $scope
+       MATCH (root)-[:CONTAINS*1..6]->(:Part)-[:MADE_OF]->(:Material)-[:CONTAINS_SUBSTANCE]->(s:Substance)
+       RETURN count(DISTINCT s) AS perimeter, count { (:Substance) } AS catalogTotal`,
+      { scope }, { tag: 'reasoning' },
+    )
+    const catalogTotal = scopeRow[0]?.catalogTotal ?? 0
+
+    // 1) PROJECT only the scoped perimeter (+ owl:sameAs canonicals) into RDF via the :Template cargo.
     const proj = await runQuery<{ projected: any }>(
       `MATCH (t:Template {name: 'substance'}) WITH t.template AS tpl
-       MATCH (s:Substance)
-       OPTIONAL MATCH (:Material)-[c:CONTAINS_SUBSTANCE]->(s)
-       WITH tpl, s, max(c.concentration_ppm) AS ppm
+       CALL {
+         MATCH (root) WHERE ($scope = 'all' AND root:Product) OR root.id = $scope
+         MATCH (root)-[:CONTAINS*1..6]->(:Part)-[:MADE_OF]->(m:Material)-[c:CONTAINS_SUBSTANCE]->(s:Substance)
+         RETURN s AS sub, max(c.concentration_ppm) AS ppm
+         UNION
+         MATCH (root) WHERE ($scope = 'all' AND root:Product) OR root.id = $scope
+         MATCH (root)-[:CONTAINS*1..6]->(:Part)-[:MADE_OF]->(:Material)-[:CONTAINS_SUBSTANCE]->(:Substance)-[:ALIAS_OF]->(canon:Substance)
+         RETURN canon AS sub, NULL AS ppm
+       }
+       WITH tpl, sub AS s, max(ppm) AS ppm
        WITH tpl, apoc.map.clean({
          sub_id: s.id, sub_name: s.name, cls: 'Substance',
          has_perf: CASE WHEN s.has_perfluorinated_moiety IS NULL THEN NULL ELSE toString(s.has_perfluorinated_moiety) END,
@@ -107,7 +129,7 @@ export async function runComplianceCheck(opts: { regime: Regime; pfasDef?: PfasD
          ppm: CASE WHEN ppm IS NULL THEN NULL ELSE toString(ppm) END
        }, [], [NULL, '']) AS row
        RETURN n20s.graph.projectTemplate($g, tpl, row, 'replace') AS projected`,
-      { g }, { tag: 'reasoning' },
+      { g, scope }, { tag: 'reasoning' },
     )
     const substancesProjected = proj[0]?.projected?.rows ?? 0
 
@@ -127,7 +149,7 @@ export async function runComplianceCheck(opts: { regime: Regime; pfasDef?: PfasD
 
     let violations: ComplianceViolation[] = []
     if (subIds.length) {
-      const rows = await runQuery<BackMapRow>(BACKMAP, { ids: subIds })
+      const rows = await runQuery<BackMapRow>(BACKMAP, { ids: subIds, scope })
       violations = rows
         .filter((r) => r.materials.length > 0) // drop canonical/reference substances not in the BOM
         .map((r) => ({
@@ -160,7 +182,7 @@ export async function runComplianceCheck(opts: { regime: Regime; pfasDef?: PfasD
     return {
       regime, regName: cfg.regName, profile: cfg.profile, threshold: cfg.threshold,
       verdict: violations.length ? 'FAIL' : 'PASS',
-      graphName: g, substancesProjected,
+      graphName: g, scope, substancesProjected, catalogTotal,
       cargoLoaded: [...ontologies.map((n) => `ontology:${n}`), `shacl:${cfg.shacl}`],
       violations, explain, explainSubject,
       pfasDef: regime === 'PFAS' ? pfasDef : undefined,
@@ -193,7 +215,7 @@ export async function checkSubstitution(materialId: string, proposedSubstanceId:
     // (kept at a representative in-use concentration) so the check sees the hypothetical BOM.
     await runQuery(
       `MATCH (t:Template {name: 'substance'}) WITH t.template AS tpl
-       MATCH (s:Substance)
+       MATCH (s:Substance) WHERE NOT coalesce(s.catalog, false)
        OPTIONAL MATCH (m:Material)-[c:CONTAINS_SUBSTANCE]->(s) WHERE m.id <> $mid
        WITH tpl, s, max(c.concentration_ppm) AS keptPpm
        OPTIONAL MATCH (:Material {id: $mid})-[c2:CONTAINS_SUBSTANCE]->(s)
@@ -271,14 +293,22 @@ export async function regulatoryBlastSummary(substanceId: string): Promise<Blast
 }
 
 // ---------- Panopticon (pure Cypher) ----------
-export interface Kpis { products: number; assemblies: number; parts: number; materials: number; substances: number; customerRequests: number; failedTests: number }
+export interface Kpis { products: number; assemblies: number; parts: number; materials: number; substances: number; catalog: number; customerRequests: number; failedTests: number }
 export async function getKpis(): Promise<Kpis> {
   const r = await runQuery<Kpis>(`
     RETURN count { (:Product) } AS products, count { (:Assembly) } AS assemblies,
            count { (:Part) } AS parts, count { (:Material) } AS materials,
-           count { (:Substance) } AS substances, count { (:CustomerRequest) } AS customerRequests,
+           count { (s:Substance) WHERE s.catalog = false } AS substances,
+           count { (s:Substance) WHERE s.catalog = true } AS catalog,
+           count { (:CustomerRequest) } AS customerRequests,
            count { (t:TestCase) WHERE t.status = 'Failed' } AS failedTests`)
   return r[0]
+}
+
+export interface ScopeOption { id: string; label: string }
+export async function listScopes(): Promise<ScopeOption[]> {
+  const prods = await runQuery<{ id: string; name: string }>(`MATCH (p:Product) RETURN p.id AS id, p.name AS name ORDER BY p.id`)
+  return [{ id: 'all', label: 'Whole portfolio (all programs)' }, ...prods.map((p) => ({ id: p.id, label: p.name }))]
 }
 export async function fullBomGraph(): Promise<GraphData> {
   return withGroup('panopticon', () =>

@@ -5,11 +5,12 @@ import { bootstrapDatabase, isSeeded, type BootstrapStep } from './lib/bootstrap
 import QueryAuditDrawer from './components/QueryAuditDrawer.tsx'
 import ComplianceTab from './components/ComplianceTab.tsx'
 import RegulatoryBlastRadiusTab from './components/RegulatoryBlastRadiusTab.tsx'
+import WhatIfTab from './components/WhatIfTab.tsx'
 import PanopticonTab from './components/PanopticonTab.tsx'
 import RootCauseTab from './components/RootCauseTab.tsx'
 import ChatTab from './components/ChatTab.tsx'
 
-type TabId = 'compliance' | 'blast' | 'panopticon' | 'rootcause' | 'assistant'
+type TabId = 'compliance' | 'blast' | 'whatif' | 'panopticon' | 'rootcause' | 'assistant'
 
 export default function App() {
   const [tab, setTab] = useState<TabId>('compliance')
@@ -42,6 +43,7 @@ export default function App() {
   const TABS: { id: TabId; label: string; tag?: string }[] = [
     { id: 'compliance', label: 'Compliance', tag: 'reasoning' },
     { id: 'blast', label: 'Regulatory Blast Radius', tag: 'reasoning' },
+    { id: 'whatif', label: 'Regulatory What-If', tag: 'reasoning' },
     { id: 'panopticon', label: 'Panopticon', tag: 'cypher' },
     { id: 'rootcause', label: 'Root Cause', tag: 'cypher' },
     { id: 'assistant', label: 'Assistant', tag: 'guardrail' },
@@ -71,6 +73,7 @@ export default function App() {
       <main>
         {seeded && tab === 'compliance' && <ComplianceTab onInspect={inspect} />}
         {seeded && tab === 'blast' && <RegulatoryBlastRadiusTab target={blastTarget} />}
+        {seeded && tab === 'whatif' && <WhatIfTab />}
         {seeded && tab === 'panopticon' && <PanopticonTab />}
         {seeded && tab === 'rootcause' && <RootCauseTab />}
         {seeded && tab === 'assistant' && <ChatTab />}

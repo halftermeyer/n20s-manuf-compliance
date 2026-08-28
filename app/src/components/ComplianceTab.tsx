@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { runComplianceCheck, type ComplianceResult, type Regime, type PfasDef, type ComplianceViolation } from '../lib/queries.ts'
+import { runComplianceCheck, listScopes, type ComplianceResult, type Regime, type PfasDef, type ComplianceViolation, type ScopeOption } from '../lib/queries.ts'
 import { REGIME_COLOR } from '../lib/theme.ts'
 
 interface Props { onInspect: (substanceId: string, name: string) => void }
@@ -24,6 +24,8 @@ const REGIME_HERO: Record<Regime, { kicker: string; title: string; body: string 
 
 export default function ComplianceTab({ onInspect }: Props) {
   const [regime, setRegime] = useState<Regime>('REACH')
+  const [scope, setScope] = useState<string>('PRD_EU')
+  const [scopes, setScopes] = useState<ScopeOption[]>([])
   const [svhcApplied, setSvhcApplied] = useState(false)
   const [pfasDef, setPfasDef] = useState<PfasDef>('oecd')
   const [result, setResult] = useState<ComplianceResult | null>(null)
@@ -31,18 +33,20 @@ export default function ComplianceTab({ onInspect }: Props) {
   const [flip, setFlip] = useState(false)
   const prevVerdict = useRef<string | null>(null)
 
+  useEffect(() => { listScopes().then(setScopes) }, [])
+
   async function runCheck() {
     setLoading(true)
     try {
-      const r = await runComplianceCheck({ regime, pfasDef, includeSvhcAxiom: svhcApplied })
+      const r = await runComplianceCheck({ regime, pfasDef, includeSvhcAxiom: svhcApplied, scope })
       if (prevVerdict.current && prevVerdict.current !== r.verdict) { setFlip(true); setTimeout(() => setFlip(false), 800) }
       prevVerdict.current = r.verdict
       setResult(r)
     } finally { setLoading(false) }
   }
 
-  // Auto-run live whenever the regime or a killer-moment control changes.
-  useEffect(() => { prevVerdict.current = null; runCheck() /* eslint-disable-line */ }, [regime])
+  // Auto-run live whenever the regime, scope, or a killer-moment control changes.
+  useEffect(() => { prevVerdict.current = null; runCheck() /* eslint-disable-line */ }, [regime, scope])
   useEffect(() => { if (regime === 'REACH') runCheck() /* eslint-disable-line */ }, [svhcApplied])
   useEffect(() => { if (regime === 'PFAS') runCheck() /* eslint-disable-line */ }, [pfasDef])
 
@@ -64,13 +68,17 @@ export default function ComplianceTab({ onInspect }: Props) {
         </div>
       </div>
 
-      {/* Regime selector */}
+      {/* Regime + scope selectors */}
       <div className="row" style={{ marginBottom: 16 }}>
         <div className="segmented">
           {(['RoHS', 'REACH', 'PFAS'] as Regime[]).map((r) => (
             <button key={r} className={regime === r ? 'active' : ''} onClick={() => setRegime(r)}>{r}</button>
           ))}
         </div>
+        <span className="eyebrow" style={{ marginLeft: 8 }}>scope with Cypher</span>
+        <select value={scope} onChange={(e) => setScope(e.target.value)} disabled={loading}>
+          {scopes.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
         <span className="grow" />
         <button className="btn" onClick={runCheck} disabled={loading}>{loading ? <><span className="spinner" /> running…</> : '↻ Re-run check'}</button>
       </div>
@@ -126,7 +134,7 @@ export default function ComplianceTab({ onInspect }: Props) {
                 )}
 
                 <div className="small faint mono" style={{ marginTop: 16, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-                  reasoning profile <b>{result.profile}</b> · {result.substancesProjected} substances projected · graph <code>{result.graphName}</code> · projected → reasoned → dropped
+                  <span style={{ color: 'var(--teal)' }}>scoped {result.substancesProjected} substances of {result.catalogTotal} in the graph</span> · reasoning profile <b>{result.profile}</b> · graph <code>{result.graphName}</code> · projected → reasoned → dropped
                 </div>
               </>
             )}
